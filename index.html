@@ -121,6 +121,8 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
+    const textureLoader = new THREE.TextureLoader();
+
     // --- 2. INPUT CONTROLS ---
     let isMouseDown = false;
     let yaw = 0;
@@ -156,147 +158,162 @@
     });
 
     // --- 3. DYNAMIC 15-ARTWORK PROCEDURAL TEXTURE GENERATOR ---
-    function generateCulturalArt(wingId, artIndex, title, desc) {
+    function generateCulturalArt(wingId, artIndex, title, desc, imagePath, onTextureReady) {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 512;
       const ctx = canvas.getContext('2d');
 
-      // --- WING 1: SPANISH EMPIRE ---
-      if (wingId === 'spanish') {
-        if (artIndex === 0) { // Royal Crest & Imperial Sun
-          const grad = ctx.createLinearGradient(0, 0, 512, 512);
-          grad.addColorStop(0, '#7a1212'); grad.addColorStop(0.5, '#c8102e'); grad.addColorStop(1, '#f1bf00');
-          ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = 'rgba(255, 235, 150, 0.4)'; ctx.lineWidth = 4;
-          for (let i = 0; i < 360; i += 12) {
-            const rad = (i * Math.PI) / 180;
-            ctx.beginPath(); ctx.moveTo(256, 200);
-            ctx.lineTo(256 + Math.cos(rad) * 220, 200 + Math.sin(rad) * 220); ctx.stroke();
-          }
-          ctx.fillStyle = '#1a0505'; ctx.beginPath(); ctx.arc(256, 200, 85, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#f1bf00'; ctx.lineWidth = 8; ctx.stroke();
-        } else if (artIndex === 1) { // Cross of Burgundy
-          ctx.fillStyle = '#dcb15b'; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#a61212'; ctx.lineWidth = 32;
-          ctx.beginPath(); ctx.moveTo(60, 60); ctx.lineTo(452, 340); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(452, 60); ctx.lineTo(60, 340); ctx.stroke();
-        } else { // Bodegón Tenebrism
-          ctx.fillStyle = '#0a0505'; ctx.fillRect(0, 0, 512, 512);
-          const rad = ctx.createRadialGradient(180, 160, 10, 180, 160, 240);
-          rad.addColorStop(0, '#d48c3b'); rad.addColorStop(0.6, '#4a250a'); rad.addColorStop(1, '#0a0505');
-          ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(180, 160, 120, 0, Math.PI * 2); ctx.fill();
-        }
+      const canvasTexture = new THREE.CanvasTexture(canvas);
 
-      // --- WING 2: BRITISH ROYAL WING ---
-      } else if (wingId === 'british') {
-        if (artIndex === 0) { // Maritime Navigation Chart
-          ctx.fillStyle = '#0a1d37'; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2;
-          for (let i = 0; i <= 512; i += 48) { ctx.strokeRect(i, 0, 48, 400); ctx.strokeRect(0, i, 512, 48); }
-          ctx.strokeStyle = '#c8102e'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.arc(256, 180, 110, 0, Math.PI * 2); ctx.stroke();
-        } else if (artIndex === 1) { // Tudor Rose
-          ctx.fillStyle = '#112233'; ctx.fillRect(0, 0, 512, 512);
-          ctx.fillStyle = '#c8102e';
-          for (let i = 0; i < 5; i++) {
-            ctx.beginPath(); ctx.arc(256 + Math.cos(i*Math.PI*0.4)*70, 180 + Math.sin(i*Math.PI*0.4)*70, 45, 0, Math.PI*2); ctx.fill();
-          }
-          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(256, 180, 40, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(256, 180, 20, 0, Math.PI * 2); ctx.fill();
-        } else { // Crown Jewels Regalia
-          ctx.fillStyle = '#220815'; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 6;
-          ctx.strokeRect(60, 60, 392, 280);
-          ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(256, 200, 70, 0, Math.PI * 2); ctx.fill();
-        }
+      const renderArt = (img = null) => {
+        ctx.clearRect(0, 0, 512, 512);
 
-      // --- WING 3: MALI EMPIRE ---
-      } else if (wingId === 'mali') {
-        if (artIndex === 0) { // Mudcloth Pattern
-          ctx.fillStyle = '#3a1f11'; ctx.fillRect(0, 0, 512, 512);
-          ctx.fillStyle = '#dd7a2b';
-          for(let i = 0; i < 512; i += 64) {
-            for(let j = 0; j < 400; j += 64) {
-              if((i+j)%128 === 0) ctx.fillRect(i+8, j+8, 48, 48);
+        if (img) {
+          // Draw user loaded image scaled inside artwork bounds
+          ctx.drawImage(img, 0, 0, 512, 380);
+        } else {
+          // --- FALLBACK PROCEDURAL ARTWORK GENERATION ---
+          if (wingId === 'spanish') {
+            if (artIndex === 0) {
+              const grad = ctx.createLinearGradient(0, 0, 512, 380);
+              grad.addColorStop(0, '#7a1212'); grad.addColorStop(0.5, '#c8102e'); grad.addColorStop(1, '#f1bf00');
+              ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = 'rgba(255, 235, 150, 0.4)'; ctx.lineWidth = 4;
+              for (let i = 0; i < 360; i += 12) {
+                const rad = (i * Math.PI) / 180;
+                ctx.beginPath(); ctx.moveTo(256, 190);
+                ctx.lineTo(256 + Math.cos(rad) * 220, 190 + Math.sin(rad) * 220); ctx.stroke();
+              }
+              ctx.fillStyle = '#1a0505'; ctx.beginPath(); ctx.arc(256, 190, 85, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#f1bf00'; ctx.lineWidth = 8; ctx.stroke();
+            } else if (artIndex === 1) {
+              ctx.fillStyle = '#dcb15b'; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = '#a61212'; ctx.lineWidth = 32;
+              ctx.beginPath(); ctx.moveTo(60, 40); ctx.lineTo(452, 340); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(452, 40); ctx.lineTo(60, 340); ctx.stroke();
+            } else {
+              ctx.fillStyle = '#0a0505'; ctx.fillRect(0, 0, 512, 380);
+              const rad = ctx.createRadialGradient(180, 160, 10, 180, 160, 240);
+              rad.addColorStop(0, '#d48c3b'); rad.addColorStop(0.6, '#4a250a'); rad.addColorStop(1, '#0a0505');
+              ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(180, 160, 120, 0, Math.PI * 2); ctx.fill();
+            }
+          } else if (wingId === 'british') {
+            if (artIndex === 0) {
+              ctx.fillStyle = '#0a1d37'; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2;
+              for (let i = 0; i <= 512; i += 48) { ctx.strokeRect(i, 0, 48, 380); ctx.strokeRect(0, i, 512, 48); }
+              ctx.strokeStyle = '#c8102e'; ctx.lineWidth = 4;
+              ctx.beginPath(); ctx.arc(256, 180, 110, 0, Math.PI * 2); ctx.stroke();
+            } else if (artIndex === 1) {
+              ctx.fillStyle = '#112233'; ctx.fillRect(0, 0, 512, 380);
+              ctx.fillStyle = '#c8102e';
+              for (let i = 0; i < 5; i++) {
+                ctx.beginPath(); ctx.arc(256 + Math.cos(i*Math.PI*0.4)*70, 180 + Math.sin(i*Math.PI*0.4)*70, 45, 0, Math.PI*2); ctx.fill();
+              }
+              ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(256, 180, 40, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(256, 180, 20, 0, Math.PI * 2); ctx.fill();
+            } else {
+              ctx.fillStyle = '#220815'; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 6;
+              ctx.strokeRect(60, 40, 392, 280);
+              ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(256, 180, 70, 0, Math.PI * 2); ctx.fill();
+            }
+          } else if (wingId === 'mali') {
+            if (artIndex === 0) {
+              ctx.fillStyle = '#3a1f11'; ctx.fillRect(0, 0, 512, 380);
+              ctx.fillStyle = '#dd7a2b';
+              for(let i = 0; i < 512; i += 64) {
+                for(let j = 0; j < 380; j += 64) {
+                  if((i+j)%128 === 0) ctx.fillRect(i+8, j+8, 48, 48);
+                }
+              }
+            } else if (artIndex === 1) {
+              ctx.fillStyle = '#d9b375'; ctx.fillRect(0, 0, 512, 380);
+              ctx.fillStyle = '#2b1a09';
+              for (let y = 40; y < 340; y += 28) { ctx.fillRect(60, y, 392, 6); }
+            } else {
+              ctx.fillStyle = '#bc6c25'; ctx.fillRect(0, 0, 512, 380);
+              ctx.fillStyle = '#5c300c';
+              for(let x = 60; x < 480; x += 80) { ctx.fillRect(x, 30, 24, 320); }
+            }
+          } else if (wingId === 'arab') {
+            if (artIndex === 0) {
+              ctx.fillStyle = '#081a14'; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = '#e0a96d'; ctx.lineWidth = 5; ctx.save(); ctx.translate(256, 180);
+              for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.strokeRect(-80, -80, 160, 160); }
+              ctx.restore();
+            } else if (artIndex === 1) {
+              ctx.fillStyle = '#034b32'; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = '#e0a96d'; ctx.lineWidth = 10;
+              ctx.strokeRect(40, 30, 432, 300);
+              ctx.fillStyle = '#e0a96d'; ctx.font = '700 48px serif'; ctx.textAlign = 'center';
+              ctx.fillText('الخط الكوفي', 256, 180);
+            } else {
+              ctx.fillStyle = '#0b0f19'; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 4;
+              for(let r = 30; r <= 150; r += 30) { ctx.beginPath(); ctx.arc(256, 180, r, 0, Math.PI*2); ctx.stroke(); }
+            }
+          } else if (wingId === 'sino') {
+            if (artIndex === 0) {
+              ctx.fillStyle = '#f4f7f6'; ctx.fillRect(0, 0, 512, 380);
+              ctx.strokeStyle = '#1d4e89'; ctx.lineWidth = 8; ctx.strokeRect(30, 20, 452, 330);
+              ctx.fillStyle = '#0a3d2e'; ctx.beginPath(); ctx.arc(256, 185, 85, 0, Math.PI * 2); ctx.fill();
+            } else if (artIndex === 1) {
+              ctx.fillStyle = '#8b0000'; ctx.fillRect(0, 0, 512, 380);
+              ctx.fillStyle = '#fce205'; ctx.font = '700 130px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+              ctx.fillText('龍', 256, 220);
+            } else {
+              ctx.fillStyle = '#e8e5de'; ctx.fillRect(0, 0, 512, 380);
+              ctx.fillStyle = '#2b2b2b';
+              ctx.beginPath(); ctx.moveTo(40, 340); ctx.lineTo(160, 80); ctx.lineTo(280, 340); ctx.fill();
+              ctx.fillStyle = '#555555';
+              ctx.beginPath(); ctx.moveTo(200, 340); ctx.lineTo(340, 120); ctx.lineTo(460, 340); ctx.fill();
             }
           }
-        } else if (artIndex === 1) { // Timbuktu Manuscripts
-          ctx.fillStyle = '#d9b375'; ctx.fillRect(0, 0, 512, 512);
-          ctx.fillStyle = '#2b1a09';
-          for (let y = 50; y < 360; y += 28) { ctx.fillRect(60, y, 392, 6); }
-        } else { // Great Mosque Clay Relief
-          ctx.fillStyle = '#bc6c25'; ctx.fillRect(0, 0, 512, 512);
-          ctx.fillStyle = '#5c300c';
-          for(let x = 60; x < 480; x += 80) { ctx.fillRect(x, 40, 24, 320); }
         }
 
-      // --- WING 4: ARABIAN HERITAGE HALL ---
-      } else if (wingId === 'arab') {
-        if (artIndex === 0) { // Girih Geometric Tessellation
-          ctx.fillStyle = '#081a14'; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#e0a96d'; ctx.lineWidth = 5; ctx.save(); ctx.translate(256, 180);
-          for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.strokeRect(-80, -80, 160, 160); }
-          ctx.restore();
-        } else if (artIndex === 1) { // Kufic Calligraphy
-          ctx.fillStyle = '#034b32'; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#e0a96d'; ctx.lineWidth = 10;
-          ctx.strokeRect(40, 40, 432, 300);
-          ctx.fillStyle = '#e0a96d'; ctx.font = '700 48px serif'; ctx.textAlign = 'center';
-          ctx.fillText('الخط الكوفي', 256, 200);
-        } else { // Astrolabe Mapping
-          ctx.fillStyle = '#0b0f19'; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 4;
-          for(let r = 30; r <= 150; r += 30) { ctx.beginPath(); ctx.arc(256, 180, r, 0, Math.PI*2); ctx.stroke(); }
-        }
+        // --- COMMON EDUCATIONAL PLAQUE FOOTER ---
+        ctx.fillStyle = 'rgba(10, 10, 15, 0.95)';
+        ctx.fillRect(0, 380, 512, 132);
+        ctx.fillStyle = '#f1bf00';
+        ctx.font = '700 20px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title.toUpperCase(), 256, 412);
 
-      // --- WING 5: SINO DYNASTY GALLERY ---
-      } else if (wingId === 'sino') {
-        if (artIndex === 0) { // Porcelain Imperial Seal
-          ctx.fillStyle = '#f4f7f6'; ctx.fillRect(0, 0, 512, 512);
-          ctx.strokeStyle = '#1d4e89'; ctx.lineWidth = 8; ctx.strokeRect(30, 30, 452, 330);
-          ctx.fillStyle = '#0a3d2e'; ctx.beginPath(); ctx.arc(256, 195, 85, 0, Math.PI * 2); ctx.fill();
-        } else if (artIndex === 1) { // Celestial Dragon Motif
-          ctx.fillStyle = '#8b0000'; ctx.fillRect(0, 0, 512, 512);
-          ctx.fillStyle = '#fce205'; ctx.font = '700 130px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
-          ctx.fillText('龍', 256, 230);
-        } else { // Shan Shui Ink Landscape
-          ctx.fillStyle = '#e8e5de'; ctx.fillRect(0, 0, 512, 512);
-          ctx.fillStyle = '#2b2b2b';
-          ctx.beginPath(); ctx.moveTo(40, 360); ctx.lineTo(160, 100); ctx.lineTo(280, 360); ctx.fill();
-          ctx.fillStyle = '#555555';
-          ctx.beginPath(); ctx.moveTo(200, 360); ctx.lineTo(340, 140); ctx.lineTo(460, 360); ctx.fill();
+        ctx.fillStyle = '#cccccc';
+        ctx.font = '400 13px "Segoe UI", sans-serif';
+        
+        const words = desc.split(' ');
+        let line = '';
+        let y = 438;
+        for (let n = 0; n < words.length; n++) {
+          const testLine = line + words[n] + ' ';
+          if (ctx.measureText(testLine).width > 470 && n > 0) {
+            ctx.fillText(line, 256, y);
+            line = words[n] + ' ';
+            y += 18;
+          } else {
+            line = testLine;
+          }
         }
+        ctx.fillText(line, 256, y);
+
+        canvasTexture.needsUpdate = true;
+      };
+
+      // Attempt to load external custom image if provided
+      if (imagePath) {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = () => renderArt(img);
+        img.onerror = () => renderArt(null);
+        img.src = imagePath;
+      } else {
+        renderArt(null);
       }
 
-      // --- COMMON EDUCATIONAL PLAQUE FOOTER ---
-      ctx.fillStyle = 'rgba(10, 10, 15, 0.92)';
-      ctx.fillRect(0, 380, 512, 132);
-      ctx.fillStyle = '#f1bf00';
-      ctx.font = '700 20px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(title.toUpperCase(), 256, 412);
-
-      ctx.fillStyle = '#cccccc';
-      ctx.font = '400 13px "Segoe UI", sans-serif';
-      
-      // Auto-wrap plaque description text
-      const words = desc.split(' ');
-      let line = '';
-      let y = 438;
-      for (let n = 0; n < words.length; n++) {
-        const testLine = line + words[n] + ' ';
-        if (ctx.measureText(testLine).width > 470 && n > 0) {
-          ctx.fillText(line, 256, y);
-          line = words[n] + ' ';
-          y += 18;
-        } else {
-          line = testLine;
-        }
-      }
-      ctx.fillText(line, 256, y);
-
-      return new THREE.CanvasTexture(canvas);
+      return canvasTexture;
     }
 
     function createTileTexture(primaryColor, gridColor) {
@@ -518,7 +535,7 @@
       function placeArt(artIdx, x, y, z, rotY, w = 3.2, h = 2.4) {
         const artGroup = new THREE.Group();
         const artData = cfg.artworks[artIdx];
-        const artTex = generateCulturalArt(cfg.id, artIdx, artData.title, artData.desc);
+        const artTex = generateCulturalArt(cfg.id, artIdx, artData.title, artData.desc, artData.imagePath);
         
         const canvasMesh = new THREE.Mesh(
           new THREE.PlaneGeometry(w, h),
